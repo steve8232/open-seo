@@ -1,5 +1,8 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
+import { setRuntimeAuthMode } from "@/lib/auth-mode";
 import { getProjectNavGroups } from "./items";
+
+afterEach(() => setRuntimeAuthMode(undefined));
 
 function links(hasAccess: boolean) {
   return getProjectNavGroups("project", hasAccess)[0].items.map(
@@ -21,4 +24,11 @@ it("keeps read-only navigation on saved results even when the agent rollout is o
   expect(routes).not.toContain("/agent");
   expect(routes).not.toContain("/p/$projectId/backlinks");
   expect(routes).not.toContain("/p/$projectId/domain");
+});
+
+it("shows Link building only on a self-hosted install", () => {
+  setRuntimeAuthMode("password");
+  expect(links(true)).toContain("/p/$projectId/link-building");
+  setRuntimeAuthMode("hosted");
+  expect(links(true)).not.toContain("/p/$projectId/link-building");
 });
