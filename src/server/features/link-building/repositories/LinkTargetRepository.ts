@@ -174,7 +174,7 @@ async function summarize(
     return row?.value ?? 0;
   };
 
-  const [statusRows, found, approved, live, liveRows] = await Promise.all([
+  const [statusRows, found, approved, liveRows] = await Promise.all([
     db
       .select({ status: linkTargets.status, value: count() })
       .from(linkTargets)
@@ -182,7 +182,6 @@ async function summarize(
       .groupBy(linkTargets.status),
     countWithin(linkTargets.createdAt),
     countWithin(linkTargets.approvedAt),
-    countWithin(linkTargets.liveAt),
     db
       .select({
         site: linkTargets.site,
@@ -209,12 +208,15 @@ async function summarize(
   };
   for (const row of statusRows) byStatus[row.status] = row.value;
 
+  const liveLinks = liveRows.flatMap(({ site, liveUrl, liveAt }) =>
+    liveUrl && liveAt ? [{ site, liveUrl, liveAt }] : [],
+  );
   return {
     byStatus,
-    inPeriod: { found, approved, live },
-    liveLinks: liveRows.flatMap(({ site, liveUrl, liveAt }) =>
-      liveUrl && liveAt ? [{ site, liveUrl, liveAt }] : [],
-    ),
+    // A link marked live by mistake keeps its date after it leaves live, so
+    // the date alone would count it.
+    inPeriod: { found, approved, live: liveLinks.length },
+    liveLinks,
   };
 }
 

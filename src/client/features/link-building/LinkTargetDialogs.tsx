@@ -56,7 +56,7 @@ export function LiveLinkDialog({
             {
               targetId: target.id,
               liveUrl: liveUrl.trim(),
-              // A live target's status is settled; only its link can change.
+              // On a live target, only the link changes.
               status: isLive ? undefined : "live",
             },
             {
@@ -94,7 +94,10 @@ export function LiveLinkDialog({
             type="submit"
             variant="primary"
             pending={update.isPending}
-            disabled={!liveUrl.trim() || liveUrl.trim() === target.liveUrl}
+            // A target that was live before keeps its link, ready to reuse.
+            disabled={
+              !liveUrl.trim() || (isLive && liveUrl.trim() === target.liveUrl)
+            }
           >
             {isLive ? "Save link" : "Mark live"}
           </Btn>

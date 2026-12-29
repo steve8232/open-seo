@@ -158,37 +158,60 @@ describe("updateTarget", () => {
     mocks.getTargets.mockResolvedValue([]);
 
     await expect(
-      LinkTargetService.updateTarget("project_1", "other", { notes: "x" }),
+      LinkTargetService.updateTarget(
+        "project_1",
+        "other",
+        { notes: "x" },
+        "member",
+      ),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(mocks.updateTarget).not.toHaveBeenCalled();
   });
 
   it("refuses to mark a target live without its link", async () => {
     await expect(
-      LinkTargetService.updateTarget("project_1", "target_1", {
-        status: "live",
-      }),
+      LinkTargetService.updateTarget(
+        "project_1",
+        "target_1",
+        { status: "live" },
+        "member",
+      ),
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(mocks.setStatus).not.toHaveBeenCalled();
   });
 
-  it("keeps a live target live but lets its notes change", async () => {
+  it("lets a member take a live target out of live", async () => {
     mocks.getTargets.mockResolvedValue([stored({ status: "live" })]);
 
-    await expect(
-      LinkTargetService.updateTarget("project_1", "target_1", {
-        status: "declined",
-        notes: "x",
-      }),
-    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
-    expect(mocks.setStatus).not.toHaveBeenCalled();
-    expect(mocks.updateTarget).not.toHaveBeenCalled();
+    await LinkTargetService.updateTarget(
+      "project_1",
+      "target_1",
+      { status: "declined" },
+      "member",
+    );
 
-    await LinkTargetService.updateTarget("project_1", "target_1", {
-      notes: "x",
-    });
+    expect(mocks.setStatus).toHaveBeenCalledWith(
+      "project_1",
+      ["target_1"],
+      "declined",
+      "closedAt",
+    );
+  });
+
+  it("corrects a live link that is sent again with its status", async () => {
+    mocks.getTargets.mockResolvedValue([
+      stored({ status: "live", liveUrl: "https://example.com/old" }),
+    ]);
+
+    await LinkTargetService.updateTarget(
+      "project_1",
+      "target_1",
+      { status: "live", liveUrl: "https://example.com/new" },
+      "member",
+    );
+
     expect(mocks.updateTarget).toHaveBeenCalledWith("project_1", "target_1", {
-      notes: "x",
+      liveUrl: "https://example.com/new",
     });
   });
 });

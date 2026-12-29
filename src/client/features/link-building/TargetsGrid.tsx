@@ -296,13 +296,13 @@ function TargetMenu({
         // row and Page Down leaves it.
         onKeyDown={(event) => event.stopPropagation()}
       >
-        {isLive || status === "declined" ? null : (
+        {status === "declined" ? null : (
           <DropdownMenuItem onClick={() => onAction("declined")}>
             <ProhibitIcon />
             Mark declined
           </DropdownMenuItem>
         )}
-        {isLive || status === "needs_person" ? null : (
+        {status === "needs_person" ? null : (
           <DropdownMenuItem onClick={() => onAction("needs_person")}>
             <UserIcon />
             Needs a person

@@ -276,7 +276,7 @@ export const updateLinkTargetTool = {
   config: {
     title: "Update link target",
     description:
-      "Write a link target's notes, decline it, or flag that it needs a person. It cannot approve a target or mark it live: both happen only on the Link building page. A live target's status cannot be changed; only its notes can. Call list_link_targets first to find the targetId and read the existing notes, because new notes replace them. Uses no credits.",
+      "Write a link target's notes, decline it, or flag that it needs a person. It cannot approve a target or mark it live: both happen only on the Link building page. It changes the status only of a target that is found or needs_person; a member changes any other status there. Notes can be written on any target. Call list_link_targets first to find the targetId and read the existing notes, because new notes replace them. Uses no credits.",
     inputSchema: updateInputSchema,
     outputSchema: updateOutputSchema,
     annotations: {
@@ -293,6 +293,7 @@ export const updateLinkTargetTool = {
         args.projectId,
         args.targetId,
         { notes: args.notes, status: args.status },
+        "agent",
       );
 
       return mcpResponse({

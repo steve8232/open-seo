@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkTarget } from "@/types/schemas/link-building";
-import { listLinkTargetsTool } from "./link-building-tools";
+import {
+  listLinkTargetsTool,
+  updateLinkTargetTool,
+} from "./link-building-tools";
 import { makeToolContext, textContent } from "./tool-test-support";
 
 const mocks = vi.hoisted(() => ({
@@ -72,4 +75,49 @@ describe("list_link_targets", () => {
       expect.objectContaining({ notes }),
     ]);
   });
+});
+
+describe("update_link_target", () => {
+  const update = (args: { notes?: string; status?: "declined" }) =>
+    updateLinkTargetTool.handler(
+      { projectId: "project_1", targetId: "target_1", ...args },
+      makeToolContext(),
+    );
+
+  it.each(["found", "needs_person"] as const)(
+    "declines a target that is %s",
+    async (status) => {
+      mocks.getTargets.mockResolvedValue([stored({ status })]);
+
+      await update({ status: "declined" });
+
+      expect(mocks.setStatus).toHaveBeenCalledWith(
+        "project_1",
+        ["target_1"],
+        "declined",
+        "closedAt",
+      );
+    },
+  );
+
+  it.each(["approved", "live", "declined"] as const)(
+    "leaves the status of a target that is %s to a member, but writes its notes",
+    async (status) => {
+      mocks.getTargets.mockResolvedValue([stored({ status })]);
+
+      await expect(
+        update({ status: "declined", notes: "x" }),
+      ).rejects.toMatchObject({
+        code: "VALIDATION_ERROR",
+        message: expect.stringContaining("Link building page"),
+      });
+      expect(mocks.updateTarget).not.toHaveBeenCalled();
+      expect(mocks.setStatus).not.toHaveBeenCalled();
+
+      await update({ notes: "x" });
+      expect(mocks.updateTarget).toHaveBeenCalledWith("project_1", "target_1", {
+        notes: "x",
+      });
+    },
+  );
 });

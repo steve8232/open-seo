@@ -168,16 +168,17 @@ async function requireTargets(
   return targets;
 }
 
+/** No member has settled this target yet. */
+function isWaiting({ status }: LinkTarget) {
+  return status === "found" || status === "needs_person";
+}
+
 async function approveTargets(
   projectId: string,
   ids: string[],
 ): Promise<{ approved: number }> {
   const targets = await requireTargets(projectId, unique(ids));
-  const waiting = targets
-    .filter(
-      (target) => target.status === "found" || target.status === "needs_person",
-    )
-    .map((target) => target.id);
+  const waiting = targets.filter(isWaiting).map((target) => target.id);
   if (waiting.length > 0) {
     await LinkTargetRepository.setStatus(
       projectId,
@@ -203,15 +204,17 @@ async function updateTarget(
     status?: "declined" | "needs_person" | "live";
     liveUrl?: string;
   },
+  by: "member" | "agent",
 ): Promise<LinkTarget> {
   const [target] = await requireTargets(projectId, [id]);
   const { status, notes, liveUrl } = patch;
 
-  // A won link must not drop out of a client report.
-  if (status && target.status === "live") {
+  // An agent must not undo what a member settled: an approval, a decline, or a
+  // won link that client reports count.
+  if (status && by === "agent" && !isWaiting(target)) {
     throw new AppError(
       "VALIDATION_ERROR",
-      "This link is live, so its status stays live. Add a note instead.",
+      `This target's status is ${target.status}, so only a member can change it, on the Link building page. Its notes can still be updated. Nothing was changed.`,
     );
   }
 

@@ -65,6 +65,7 @@ export const updateLinkTarget = createServerFn({ method: "POST" })
         context.projectId,
         data.targetId,
         { notes: data.notes, status: data.status, liveUrl: data.liveUrl },
+        "member",
       );
       return { ok: true as const, target };
     } catch (error) {
