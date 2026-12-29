@@ -26,7 +26,29 @@ The project-context tools are free and shared with the app and other agents.
 3. Before spending credits, check the research log. If the same research ran within the last 30 days, reuse that result and say so instead of re-buying it.
 4. On finish, write back what is durable — the linkable asset via `addKeyPages`, any competitor whose backlink profile proved useful via `addCompetitors` — and append a research log entry: `{ updates: [{ appendResearchLog: { summary: "Link prospecting: <asset/target page>. Verdict: <conclusion>" } }] }`.
 
+## Save to Link building
+
+If `save_link_targets` is available, deliver by saving the prospects. Do not write a report and do not call `save_report`.
+
+1. Save every prospect you kept, one entry per site, at most 100 entries per call:
+   - `url`: the page a link could come from, or the site's domain.
+   - `name`: the site or publication.
+   - `kind`: `directory` for directories and listing sites, `outreach` for everything else.
+   - `reason`: the outreach angle and why this page would link, in one or two sentences.
+   - `contactName`, `contactEmail`, `contactSourceUrl`: only for a contact you actually found. Always set `contactSourceUrl` to the page you found it on, or the contact is dropped.
+2. Reply in chat with:
+   - How many were added, already known and refused.
+   - Who to contact first.
+   - The outreach draft for each angle. Say to personalize the first sentence for each page before sending.
+   - The link to the Link building page that the tool returns. A member approves targets there.
+
+Do not approve, contact or submit anything.
+
+If `save_link_targets` is not listed, or it answers `NOT_FOUND` because this install does not have the feature, deliver as a report instead.
+
 ## Deliver as a report
+
+Use this only when the prospects cannot be saved to Link building.
 
 Deliver through the `seo-report` skill, saving with `skill: "link-prospecting"`. If that skill is not available, say so and stop before writing HTML.
 
@@ -99,6 +121,8 @@ Use `get_serp_results` in batches for the most relevant patterns. Send at most 1
 9. Draft outreach messages. If contact details were found, include the source. If not, list the next best contact-discovery path.
 
 ## Output format
+
+This section applies to the report only.
 
 Title: "Link prospecting" and the linkable asset, such as "Link prospecting: invoice template library".
 
