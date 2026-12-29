@@ -1,0 +1,230 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  sql,
+  type Column,
+} from "drizzle-orm";
+import { chunk } from "remeda";
+import { db } from "@/db";
+import { rowsPerInsert } from "@/db/bulkInsert";
+import { linkTargets } from "@/db/schema";
+import type {
+  LinkTarget,
+  LinkTargetKind,
+  LinkTargetStatus,
+  LinkTargetSummary,
+} from "@/types/schemas/link-building";
+
+// Backing store for link targets. Every query filters on `project_id` as well
+// as `id`, because callers authorize the projectId they were given, not the
+// child row.
+
+// D1 allows 100 bound parameters per statement; this leaves room for the
+// statement's other values.
+const IDS_PER_STATEMENT = 80;
+
+async function listTargets(
+  projectId: string,
+  filters: { kind?: LinkTargetKind; status?: LinkTargetStatus },
+): Promise<LinkTarget[]> {
+  return db
+    .select()
+    .from(linkTargets)
+    .where(
+      and(
+        eq(linkTargets.projectId, projectId),
+        filters.kind ? eq(linkTargets.kind, filters.kind) : undefined,
+        filters.status ? eq(linkTargets.status, filters.status) : undefined,
+      ),
+    )
+    .orderBy(desc(linkTargets.createdAt), asc(linkTargets.id));
+}
+
+async function getTargets(
+  projectId: string,
+  ids: string[],
+): Promise<LinkTarget[]> {
+  const rows: LinkTarget[] = [];
+  for (const some of chunk(ids, IDS_PER_STATEMENT)) {
+    rows.push(
+      ...(await db
+        .select()
+        .from(linkTargets)
+        .where(
+          and(
+            eq(linkTargets.projectId, projectId),
+            inArray(linkTargets.id, some),
+          ),
+        )),
+    );
+  }
+  return rows;
+}
+
+/** Which of these sites the project already holds under this kind. */
+async function findSites(
+  projectId: string,
+  kind: LinkTargetKind,
+  sites: string[],
+): Promise<string[]> {
+  const found: string[] = [];
+  for (const some of chunk(sites, IDS_PER_STATEMENT)) {
+    const rows = await db
+      .select({ site: linkTargets.site })
+      .from(linkTargets)
+      .where(
+        and(
+          eq(linkTargets.projectId, projectId),
+          eq(linkTargets.kind, kind),
+          inArray(linkTargets.site, some),
+        ),
+      );
+    found.push(...rows.map((row) => row.site));
+  }
+  return found;
+}
+
+async function countTargets(projectId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(linkTargets)
+    .where(eq(linkTargets.projectId, projectId));
+  return row?.value ?? 0;
+}
+
+/** Returns the ids inserted; a site another save got to first is skipped. */
+async function insertTargets(
+  rows: Omit<LinkTarget, "createdAt" | "updatedAt">[],
+): Promise<string[]> {
+  const now = new Date().toISOString();
+  const values = rows.map((row) => ({
+    ...row,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  const ids: string[] = [];
+  for (const some of chunk(values, rowsPerInsert(linkTargets))) {
+    const inserted = await db
+      .insert(linkTargets)
+      .values(some)
+      .onConflictDoNothing()
+      .returning({ id: linkTargets.id });
+    ids.push(...inserted.map((row) => row.id));
+  }
+  return ids;
+}
+
+async function updateTarget(
+  projectId: string,
+  id: string,
+  patch: { notes?: string; liveUrl?: string },
+): Promise<void> {
+  await db
+    .update(linkTargets)
+    .set({ ...patch, updatedAt: new Date().toISOString() })
+    .where(and(eq(linkTargets.projectId, projectId), eq(linkTargets.id, id)));
+}
+
+/** `stampColumn` keeps the time the status was first reached. */
+async function setStatus(
+  projectId: string,
+  ids: string[],
+  status: LinkTargetStatus,
+  stampColumn: "approvedAt" | "liveAt" | "closedAt" | null,
+): Promise<void> {
+  const now = new Date().toISOString();
+  const stamp = stampColumn
+    ? { [stampColumn]: sql`coalesce(${linkTargets[stampColumn]}, ${now})` }
+    : {};
+  for (const some of chunk(ids, IDS_PER_STATEMENT)) {
+    await db
+      .update(linkTargets)
+      .set({ status, updatedAt: now, ...stamp })
+      .where(
+        and(
+          eq(linkTargets.projectId, projectId),
+          inArray(linkTargets.id, some),
+        ),
+      );
+  }
+}
+
+/**
+ * Current counts by status, and what happened between `from` and `to`
+ * (inclusive ISO timestamps).
+ */
+async function summarize(
+  projectId: string,
+  period: { from: string; to: string },
+): Promise<LinkTargetSummary> {
+  const inProject = eq(linkTargets.projectId, projectId);
+  const within = (column: Column) =>
+    and(gte(column, period.from), lte(column, period.to));
+  const countWithin = async (column: Column) => {
+    const [row] = await db
+      .select({ value: count() })
+      .from(linkTargets)
+      .where(and(inProject, within(column)));
+    return row?.value ?? 0;
+  };
+
+  const [statusRows, found, approved, live, liveRows] = await Promise.all([
+    db
+      .select({ status: linkTargets.status, value: count() })
+      .from(linkTargets)
+      .where(inProject)
+      .groupBy(linkTargets.status),
+    countWithin(linkTargets.createdAt),
+    countWithin(linkTargets.approvedAt),
+    countWithin(linkTargets.liveAt),
+    db
+      .select({
+        site: linkTargets.site,
+        liveUrl: linkTargets.liveUrl,
+        liveAt: linkTargets.liveAt,
+      })
+      .from(linkTargets)
+      .where(
+        and(
+          inProject,
+          eq(linkTargets.status, "live"),
+          within(linkTargets.liveAt),
+        ),
+      )
+      .orderBy(asc(linkTargets.liveAt), asc(linkTargets.site)),
+  ]);
+
+  const byStatus = {
+    found: 0,
+    approved: 0,
+    needs_person: 0,
+    live: 0,
+    declined: 0,
+  };
+  for (const row of statusRows) byStatus[row.status] = row.value;
+
+  return {
+    byStatus,
+    inPeriod: { found, approved, live },
+    liveLinks: liveRows.flatMap(({ site, liveUrl, liveAt }) =>
+      liveUrl && liveAt ? [{ site, liveUrl, liveAt }] : [],
+    ),
+  };
+}
+
+export const LinkTargetRepository = {
+  listTargets,
+  getTargets,
+  findSites,
+  countTargets,
+  insertTargets,
+  updateTarget,
+  setStatus,
+  summarize,
+} as const;

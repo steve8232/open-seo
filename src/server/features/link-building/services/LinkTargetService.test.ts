@@ -1,0 +1,199 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LinkTargetService } from "./LinkTargetService";
+import {
+  LINK_TARGETS_MAX_PER_PROJECT,
+  type LinkTarget,
+  type NewLinkTarget,
+} from "@/types/schemas/link-building";
+
+const mocks = vi.hoisted(() => ({
+  listTargets: vi.fn(),
+  getTargets: vi.fn(),
+  findSites: vi.fn(),
+  countTargets: vi.fn(),
+  insertTargets: vi.fn(),
+  updateTarget: vi.fn(),
+  setStatus: vi.fn(),
+  summarize: vi.fn(),
+}));
+
+vi.mock(
+  "@/server/features/link-building/repositories/LinkTargetRepository",
+  () => ({ LinkTargetRepository: mocks }),
+);
+
+const stored = (overrides: Partial<LinkTarget> = {}): LinkTarget => ({
+  id: "target_1",
+  projectId: "project_1",
+  kind: "outreach",
+  site: "example.com",
+  pageUrl: null,
+  name: null,
+  reason: "Lists tools like ours.",
+  contactName: null,
+  contactEmail: null,
+  contactSourceUrl: null,
+  status: "found",
+  notes: null,
+  liveUrl: null,
+  createdAt: "2026-12-01T10:00:00.000Z",
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  approvedAt: null,
+  liveAt: null,
+  closedAt: null,
+  ...overrides,
+});
+
+const entry = (_?: unknown, index = 0): NewLinkTarget => ({
+  kind: "outreach",
+  url: `https://site${index}.com`,
+  reason: "Lists tools like ours.",
+});
+
+const save = (entries: Partial<NewLinkTarget>[]) =>
+  LinkTargetService.saveTargets(
+    "project_1",
+    entries.map((overrides) => ({ ...entry(), ...overrides })),
+  );
+
+beforeEach(() => {
+  mocks.findSites.mockResolvedValue([]);
+  mocks.countTargets.mockResolvedValue(0);
+  mocks.getTargets.mockResolvedValue([stored()]);
+  mocks.insertTargets.mockImplementation(async (rows: { id: string }[]) =>
+    rows.map((row) => row.id),
+  );
+});
+
+describe("saveTargets", () => {
+  it("treats www, case and a different page as the same site", async () => {
+    mocks.findSites.mockResolvedValue(["example.com"]);
+
+    const result = await save([{ url: "https://WWW.Example.com/resources" }]);
+
+    expect(result.known).toEqual(["example.com"]);
+    expect(mocks.insertTargets).not.toHaveBeenCalled();
+  });
+
+  it("counts a site repeated within one batch once", async () => {
+    const result = await save([
+      { url: "good.com" },
+      { url: "https://www.good.com/links" },
+    ]);
+
+    expect(result.known).toEqual(["good.com"]);
+    expect(mocks.insertTargets).toHaveBeenCalledWith([
+      expect.objectContaining({ site: "good.com", status: "found" }),
+    ]);
+  });
+
+  it("refuses a non-web address and still saves the rest", async () => {
+    const result = await save([
+      { url: "javascript:alert(1)" },
+      { url: "https://good.example.com/links" },
+    ]);
+
+    expect(result.refused.map((item) => item.entry)).toEqual([
+      "javascript:alert(1)",
+    ]);
+    expect(result.refused[0].reason).toContain("http");
+    expect(result.added).toHaveLength(1);
+    expect(mocks.insertTargets).toHaveBeenCalledWith([
+      expect.objectContaining({
+        site: "good.example.com",
+        pageUrl: "https://good.example.com/links",
+      }),
+    ]);
+  });
+
+  it.each(["mailto:editor@example.com", "resources"])(
+    "refuses %s",
+    async (url) => {
+      const result = await save([{ url }]);
+
+      expect(result.refused.map((item) => item.entry)).toEqual([url]);
+      expect(mocks.insertTargets).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a contact only with where it was found", async () => {
+    await save([
+      { url: "a.com", contactEmail: "editor@a.com" },
+      {
+        url: "b.com",
+        contactName: "Sam",
+        contactEmail: "not an email",
+        contactSourceUrl: "https://b.com/about",
+      },
+    ]);
+
+    expect(mocks.insertTargets).toHaveBeenCalledWith([
+      expect.objectContaining({ contactEmail: null }),
+      expect.objectContaining({
+        contactName: "Sam",
+        contactEmail: null,
+        contactSourceUrl: "https://b.com/about",
+      }),
+    ]);
+  });
+
+  it("refuses a batch over the per-save limit", async () => {
+    await expect(
+      save(Array.from({ length: 101 }, entry)),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
+  it("refuses a batch that would pass the project limit", async () => {
+    mocks.countTargets.mockResolvedValue(LINK_TARGETS_MAX_PER_PROJECT);
+
+    await expect(save([{}])).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    expect(mocks.insertTargets).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateTarget", () => {
+  it("does not resolve a target from another project", async () => {
+    mocks.getTargets.mockResolvedValue([]);
+
+    await expect(
+      LinkTargetService.updateTarget("project_1", "other", { notes: "x" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(mocks.updateTarget).not.toHaveBeenCalled();
+  });
+
+  it("refuses to mark a target live without its link", async () => {
+    await expect(
+      LinkTargetService.updateTarget("project_1", "target_1", {
+        status: "live",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(mocks.setStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe("approveTargets", () => {
+  it("approves only targets that are waiting", async () => {
+    mocks.getTargets.mockResolvedValue([
+      stored({ id: "a", status: "found" }),
+      stored({ id: "b", status: "live" }),
+    ]);
+
+    await LinkTargetService.approveTargets("project_1", ["a", "b"]);
+
+    expect(mocks.setStatus).toHaveBeenCalledWith(
+      "project_1",
+      ["a"],
+      "approved",
+      "approvedAt",
+    );
+  });
+
+  it("changes nothing when an id is not in this project", async () => {
+    await expect(
+      LinkTargetService.approveTargets("project_1", ["target_1", "other"]),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(mocks.setStatus).not.toHaveBeenCalled();
+  });
+});
