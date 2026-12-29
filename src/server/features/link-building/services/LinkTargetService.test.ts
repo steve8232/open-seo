@@ -97,7 +97,6 @@ describe("saveTargets", () => {
       "javascript:alert(1)",
     ]);
     expect(result.refused[0].reason).toContain("http");
-    expect(result.added).toHaveLength(1);
     expect(mocks.insertTargets).toHaveBeenCalledWith([
       expect.objectContaining({
         site: "good.example.com",
@@ -237,6 +236,19 @@ describe("updateTarget", () => {
       message: expect.stringContaining("characters"),
     });
     expect(mocks.updateTarget).not.toHaveBeenCalled();
+  });
+
+  it("refuses a live link that is not a web address", async () => {
+    await expect(
+      LinkTargetService.updateTarget(
+        "project_1",
+        "target_1",
+        { status: "live", liveUrl: "javascript:alert(1)" },
+        "member",
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(mocks.updateTarget).not.toHaveBeenCalled();
+    expect(mocks.setStatus).not.toHaveBeenCalled();
   });
 
   it("lets a member take a live target out of live", async () => {

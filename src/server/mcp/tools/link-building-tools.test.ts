@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import type { LinkTarget } from "@/types/schemas/link-building";
 import {
   listLinkTargetsTool,
@@ -75,9 +76,36 @@ describe("list_link_targets", () => {
       expect.objectContaining({ notes }),
     ]);
   });
+
+  it("includes the whole first day when only the last day is given", async () => {
+    await list({ to: "2026-12-31" });
+
+    expect(mocks.summarize).toHaveBeenCalledWith("project_1", {
+      from: "2026-12-01T00:00:00.000Z",
+      to: "2026-12-31T23:59:59.999Z",
+    });
+  });
+
+  it("refuses a period that starts after it ends", async () => {
+    await expect(
+      list({ from: "2026-12-31", to: "2026-12-01" }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: expect.stringContaining("after"),
+    });
+    expect(mocks.summarize).not.toHaveBeenCalled();
+  });
 });
 
 describe("update_link_target", () => {
+  it.each(["approved", "live"])("has no way to set %s", (status) => {
+    const input = z.object(updateLinkTargetTool.config.inputSchema);
+    const args = { projectId: "project_1", targetId: "target_1" };
+
+    expect(input.safeParse({ ...args, status: "declined" }).success).toBe(true);
+    expect(input.safeParse({ ...args, status }).success).toBe(false);
+  });
+
   const update = (args: { notes?: string; status?: "declined" }) =>
     updateLinkTargetTool.handler(
       { projectId: "project_1", targetId: "target_1", ...args },

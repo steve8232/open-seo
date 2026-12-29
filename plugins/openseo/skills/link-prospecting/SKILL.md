@@ -42,7 +42,7 @@ If `save_link_targets` is available, deliver by saving the prospects. By default
    - For each kept prospect with no contact found, the next best contact-discovery step.
    - The outreach draft for each angle. Say to personalize the first sentence for each page before sending.
    - The link to the Link building page that the tool returns. A member approves targets there.
-3. If you are also delivering a report, reply as the report format says, and add how many were saved and the Link building page link.
+3. If you are also delivering a report, reply as the report format says, and add how many were saved and the Link building page link, both before the final report link.
 
 Do not approve, contact or submit anything.
 

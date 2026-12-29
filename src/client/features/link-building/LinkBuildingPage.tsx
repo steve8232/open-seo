@@ -134,9 +134,13 @@ export function LinkBuildingPage({
     mutationFn: (targetIds: string[]) =>
       approveLinkTargets({ data: { projectId, targetIds } }),
     onSuccess: async ({ approved }) => {
-      toast.success(
-        `${fmtInt(approved)} ${approved === 1 ? "target" : "targets"} approved`,
-      );
+      // Someone else changed the selection since this list loaded.
+      if (approved === 0)
+        toast.info("Nothing was approved. These targets had already changed.");
+      else
+        toast.success(
+          `${fmtInt(approved)} ${approved === 1 ? "target" : "targets"} approved`,
+        );
       clearSelection();
       await queryClient.invalidateQueries({
         queryKey: linkTargetsQueryKey(projectId),

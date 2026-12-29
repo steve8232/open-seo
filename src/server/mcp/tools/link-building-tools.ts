@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireLinkBuilding } from "@/server/features/link-building/access";
 import { LinkTargetService } from "@/server/features/link-building/services/LinkTargetService";
+import { AppError } from "@/server/lib/errors";
 import { buildProjectMeta } from "@/server/mcp/context";
 import { mcpResponse, truncatePreview } from "@/server/mcp/formatters";
 import {
@@ -169,10 +170,15 @@ function summaryPeriod(from?: string, to?: string) {
   const end = to ? `${to}T23:59:59.999Z` : new Date().toISOString();
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - DEFAULT_PERIOD_DAYS);
-  return {
-    from: from ? `${from}T00:00:00.000Z` : start.toISOString(),
-    to: end,
-  };
+  const firstDay = from ?? start.toISOString().slice(0, 10);
+  const period = { from: `${firstDay}T00:00:00.000Z`, to: end };
+  if (period.from > period.to) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `The period starts on ${firstDay}, after it ends on ${end.slice(0, 10)}. Correct "from" or "to".`,
+    );
+  }
+  return period;
 }
 
 // The in-app agent reads only the text, so each row carries its id and state.
