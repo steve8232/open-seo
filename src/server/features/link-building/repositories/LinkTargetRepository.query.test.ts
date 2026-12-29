@@ -10,7 +10,10 @@ import {
   it,
   vi,
 } from "vitest";
-import type { LinkTarget } from "@/types/schemas/link-building";
+import {
+  LINK_TARGET_STATUSES,
+  type LinkTarget,
+} from "@/types/schemas/link-building";
 import type * as LinkTargetRepositoryModule from "./LinkTargetRepository";
 
 // Real in-memory SQLite: what a report counts is decided in the generated SQL.
@@ -81,6 +84,22 @@ async function insert(
   ]);
 }
 
+/** Moves a.com to a status at `at`, whatever status it has. */
+async function move(
+  at: string,
+  to: "approved" | "needs_person" | "live" | "declined",
+) {
+  vi.setSystemTime(at);
+  await LinkTargetRepository.setStatus("project_1", ["a.com"], {
+    from: [...LINK_TARGET_STATUSES],
+    to,
+  });
+  const [target] = await LinkTargetRepository.getTargets("project_1", [
+    "a.com",
+  ]);
+  return target;
+}
+
 const summarize = () =>
   LinkTargetRepository.summarize("project_1", { from: FROM, to: TO });
 
@@ -109,12 +128,10 @@ it("drops a declined link from the live count and the live links together", asyn
     liveUrl: "https://undone.com/a",
   });
 
-  await LinkTargetRepository.setStatus(
-    "project_1",
-    ["undone.com"],
-    "declined",
-    "closedAt",
-  );
+  await LinkTargetRepository.setStatus("project_1", ["undone.com"], {
+    from: ["live"],
+    to: "declined",
+  });
   const { inPeriod, liveLinks } = await summarize();
 
   expect(inPeriod.live).toBe(1);
@@ -123,23 +140,11 @@ it("drops a declined link from the live count and the live links together", asyn
 
 it("keeps the first approval date when a target is approved again", async () => {
   await insert("a.com", FROM);
-  const setStatus = (at: string, status: "approved" | "needs_person") => {
-    vi.setSystemTime(at);
-    return LinkTargetRepository.setStatus(
-      "project_1",
-      ["a.com"],
-      status,
-      status === "approved" ? "approvedAt" : null,
-    );
-  };
 
-  await setStatus("2026-12-02T10:00:00.000Z", "approved");
-  await setStatus("2026-12-03T10:00:00.000Z", "needs_person");
-  await setStatus("2026-12-04T10:00:00.000Z", "approved");
+  await move("2026-12-02T10:00:00.000Z", "approved");
+  await move("2026-12-03T10:00:00.000Z", "needs_person");
+  const target = await move("2026-12-04T10:00:00.000Z", "approved");
 
-  const [target] = await LinkTargetRepository.getTargets("project_1", [
-    "a.com",
-  ]);
   expect(target).toMatchObject({
     status: "approved",
     approvedAt: "2026-12-02T10:00:00.000Z",
@@ -149,29 +154,40 @@ it("keeps the first approval date when a target is approved again", async () => 
 
 it("dates a live link from when the target last entered live", async () => {
   await insert("a.com", FROM, { liveUrl: "https://a.com/links" });
-  const setStatus = async (at: string, status: "live" | "declined") => {
-    vi.setSystemTime(at);
-    await LinkTargetRepository.setStatus(
-      "project_1",
-      ["a.com"],
-      status,
-      status === "live" ? "liveAt" : "closedAt",
-    );
-    const [target] = await LinkTargetRepository.getTargets("project_1", [
-      "a.com",
-    ]);
-    return target;
-  };
   const mistake = "2026-11-10T10:00:00.000Z";
   const entered = "2026-12-05T10:00:00.000Z";
 
-  await setStatus(mistake, "live");
-  expect(await setStatus("2026-11-11T10:00:00.000Z", "declined")).toMatchObject(
-    { liveAt: mistake, liveUrl: "https://a.com/links" },
-  );
-  expect((await setStatus(entered, "live")).liveAt).toBe(entered);
+  await move(mistake, "live");
+  expect(await move("2026-11-11T10:00:00.000Z", "declined")).toMatchObject({
+    liveAt: mistake,
+    liveUrl: "https://a.com/links",
+  });
+  expect((await move(entered, "live")).liveAt).toBe(entered);
   // Already live: saving it again does not move the date.
-  expect((await setStatus("2026-12-09T10:00:00.000Z", "live")).liveAt).toBe(
-    entered,
+  expect((await move("2026-12-09T10:00:00.000Z", "live")).liveAt).toBe(entered);
+});
+
+it("leaves a target alone when its status moved before the write", async () => {
+  await insert("raced.com", FROM);
+  await insert("waiting.com", FROM);
+  await LinkTargetRepository.setStatus("project_1", ["raced.com"], {
+    from: ["found"],
+    to: "declined",
+  });
+
+  const approved = await LinkTargetRepository.setStatus(
+    "project_1",
+    ["raced.com", "waiting.com"],
+    { from: ["found", "needs_person"], to: "approved", notes: "Late" },
   );
+
+  expect(approved).toBe(1);
+  const [raced] = await LinkTargetRepository.getTargets("project_1", [
+    "raced.com",
+  ]);
+  expect(raced).toMatchObject({
+    status: "declined",
+    notes: null,
+    approvedAt: null,
+  });
 });

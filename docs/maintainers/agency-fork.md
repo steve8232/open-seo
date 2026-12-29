@@ -73,7 +73,6 @@ Limits: 100 targets per save, 5,000 per project, reason 500 characters, name and
 
 Fix before part 3 ships:
 
-- Approving can overwrite a decline made at the same moment.
 - Phones hide the page, contact and reason columns, so a member approves without seeing them.
 
 Smaller, open:

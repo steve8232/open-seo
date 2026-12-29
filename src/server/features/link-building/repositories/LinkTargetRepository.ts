@@ -131,7 +131,18 @@ async function updateTarget(
     .where(and(eq(linkTargets.projectId, projectId), eq(linkTargets.id, id)));
 }
 
+const STAMP_COLUMNS = {
+  approved: "approvedAt",
+  needs_person: null,
+  live: "liveAt",
+  declined: "closedAt",
+} as const;
+
 /**
+ * Moves the targets that are still in one of the `from` statuses, and returns
+ * how many moved. The check is part of the write, so a change someone else
+ * made in the meantime is never overwritten.
+ *
  * `approvedAt` and `closedAt` keep the time the status was first reached.
  * `liveAt` restarts each time a target enters live, because an earlier date
  * can be a mistake a member has since undone.
@@ -139,26 +150,37 @@ async function updateTarget(
 async function setStatus(
   projectId: string,
   ids: string[],
-  status: LinkTargetStatus,
-  stampColumn: "approvedAt" | "liveAt" | "closedAt" | null,
-): Promise<void> {
+  change: {
+    from: LinkTargetStatus[];
+    to: keyof typeof STAMP_COLUMNS;
+    notes?: string;
+    liveUrl?: string;
+  },
+): Promise<number> {
+  const { from, to, notes, liveUrl } = change;
   const now = new Date().toISOString();
+  const stampColumn = STAMP_COLUMNS[to];
   const stampValue =
     stampColumn === "liveAt"
       ? sql`case when ${linkTargets.status} = 'live' then ${linkTargets.liveAt} else ${now} end`
       : stampColumn && sql`coalesce(${linkTargets[stampColumn]}, ${now})`;
   const stamp = stampColumn ? { [stampColumn]: stampValue } : {};
+  let moved = 0;
   for (const some of chunk(ids, IDS_PER_STATEMENT)) {
-    await db
+    const rows = await db
       .update(linkTargets)
-      .set({ status, updatedAt: now, ...stamp })
+      .set({ status: to, notes, liveUrl, updatedAt: now, ...stamp })
       .where(
         and(
           eq(linkTargets.projectId, projectId),
           inArray(linkTargets.id, some),
+          inArray(linkTargets.status, from),
         ),
-      );
+      )
+      .returning({ id: linkTargets.id });
+    moved += rows.length;
   }
+  return moved;
 }
 
 /**

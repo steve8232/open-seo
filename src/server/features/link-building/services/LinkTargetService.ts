@@ -207,33 +207,22 @@ async function requireTargets(
   return targets;
 }
 
-/** No member has settled this target yet. */
-function isWaiting({ status }: LinkTarget) {
-  return status === "found" || status === "needs_person";
-}
+/** The statuses of a target no member has settled yet. */
+const WAITING: LinkTargetStatus[] = ["found", "needs_person"];
 
+/** Approves the targets still waiting; the rest are left alone. */
 async function approveTargets(
   projectId: string,
   ids: string[],
 ): Promise<{ approved: number }> {
-  const targets = await requireTargets(projectId, unique(ids));
-  const waiting = targets.filter(isWaiting).map((target) => target.id);
-  if (waiting.length > 0) {
-    await LinkTargetRepository.setStatus(
-      projectId,
-      waiting,
-      "approved",
-      "approvedAt",
-    );
-  }
-  return { approved: waiting.length };
+  const targetIds = unique(ids);
+  await requireTargets(projectId, targetIds);
+  const approved = await LinkTargetRepository.setStatus(projectId, targetIds, {
+    from: WAITING,
+    to: "approved",
+  });
+  return { approved };
 }
-
-const STAMP_COLUMNS = {
-  declined: "closedAt",
-  needs_person: null,
-  live: "liveAt",
-} as const;
 
 async function updateTarget(
   projectId: string,
@@ -250,7 +239,7 @@ async function updateTarget(
 
   // An agent must not undo what a member settled: an approval, a decline, or a
   // won link that client reports count.
-  if (status && by === "agent" && !isWaiting(target)) {
+  if (status && by === "agent" && !WAITING.includes(target.status)) {
     throw new AppError(
       "VALIDATION_ERROR",
       `This target's status is ${target.status}, so only a member can change it, on the Link building page. Its notes can still be updated. Nothing was changed.`,
@@ -275,16 +264,23 @@ async function updateTarget(
     );
   }
 
-  if (notes !== undefined || liveUrl !== undefined) {
-    await LinkTargetRepository.updateTarget(projectId, id, { notes, liveUrl });
-  }
   if (status) {
-    await LinkTargetRepository.setStatus(
-      projectId,
-      [id],
-      status,
-      STAMP_COLUMNS[status],
-    );
+    // The rules above were checked against the status just read, so the write
+    // holds only while the target still has it.
+    const moved = await LinkTargetRepository.setStatus(projectId, [id], {
+      from: [target.status],
+      to: status,
+      notes,
+      liveUrl,
+    });
+    if (moved === 0) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "This target changed while you were updating it, so nothing was saved. Refresh the list and try again.",
+      );
+    }
+  } else if (notes !== undefined || liveUrl !== undefined) {
+    await LinkTargetRepository.updateTarget(projectId, id, { notes, liveUrl });
   }
   const [updated] = await requireTargets(projectId, [id]);
   return updated;
