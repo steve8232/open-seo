@@ -131,7 +131,11 @@ async function updateTarget(
     .where(and(eq(linkTargets.projectId, projectId), eq(linkTargets.id, id)));
 }
 
-/** `stampColumn` keeps the time the status was first reached. */
+/**
+ * `approvedAt` and `closedAt` keep the time the status was first reached.
+ * `liveAt` restarts each time a target enters live, because an earlier date
+ * can be a mistake a member has since undone.
+ */
 async function setStatus(
   projectId: string,
   ids: string[],
@@ -139,9 +143,11 @@ async function setStatus(
   stampColumn: "approvedAt" | "liveAt" | "closedAt" | null,
 ): Promise<void> {
   const now = new Date().toISOString();
-  const stamp = stampColumn
-    ? { [stampColumn]: sql`coalesce(${linkTargets[stampColumn]}, ${now})` }
-    : {};
+  const stampValue =
+    stampColumn === "liveAt"
+      ? sql`case when ${linkTargets.status} = 'live' then ${linkTargets.liveAt} else ${now} end`
+      : stampColumn && sql`coalesce(${linkTargets[stampColumn]}, ${now})`;
+  const stamp = stampColumn ? { [stampColumn]: stampValue } : {};
   for (const some of chunk(ids, IDS_PER_STATEMENT)) {
     await db
       .update(linkTargets)

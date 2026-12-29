@@ -146,3 +146,32 @@ it("keeps the first approval date when a target is approved again", async () => 
     updatedAt: "2026-12-04T10:00:00.000Z",
   });
 });
+
+it("dates a live link from when the target last entered live", async () => {
+  await insert("a.com", FROM, { liveUrl: "https://a.com/links" });
+  const setStatus = async (at: string, status: "live" | "declined") => {
+    vi.setSystemTime(at);
+    await LinkTargetRepository.setStatus(
+      "project_1",
+      ["a.com"],
+      status,
+      status === "live" ? "liveAt" : "closedAt",
+    );
+    const [target] = await LinkTargetRepository.getTargets("project_1", [
+      "a.com",
+    ]);
+    return target;
+  };
+  const mistake = "2026-11-10T10:00:00.000Z";
+  const entered = "2026-12-05T10:00:00.000Z";
+
+  await setStatus(mistake, "live");
+  expect(await setStatus("2026-11-11T10:00:00.000Z", "declined")).toMatchObject(
+    { liveAt: mistake, liveUrl: "https://a.com/links" },
+  );
+  expect((await setStatus(entered, "live")).liveAt).toBe(entered);
+  // Already live: saving it again does not move the date.
+  expect((await setStatus("2026-12-09T10:00:00.000Z", "live")).liveAt).toBe(
+    entered,
+  );
+});
