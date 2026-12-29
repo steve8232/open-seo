@@ -116,6 +116,52 @@ describe("saveTargets", () => {
     },
   );
 
+  it.each<[string, Partial<NewLinkTarget>, string]>([
+    ["name", { name: "x".repeat(201) }, "200"],
+    ["reason", { reason: "x".repeat(501) }, "500"],
+    ["contactName", { contactName: "x".repeat(201) }, "200"],
+    ["url", { url: `https://long.com/${"x".repeat(2_048)}` }, "2,048"],
+    [
+      "contactSourceUrl",
+      { contactSourceUrl: `https://long.com/${"x".repeat(2_048)}` },
+      "2,048",
+    ],
+  ])(
+    "refuses an entry whose %s is too long and saves the rest",
+    async (field, overrides, limit) => {
+      const result = await save([
+        { url: "long.com", ...overrides },
+        { url: "good.com" },
+      ]);
+
+      expect(result.refused).toHaveLength(1);
+      expect(result.refused[0].reason).toContain(field);
+      expect(result.refused[0].reason).toContain(limit);
+      expect(mocks.insertTargets).toHaveBeenCalledWith([
+        expect.objectContaining({ site: "good.com" }),
+      ]);
+    },
+  );
+
+  it("keeps web text on one line", async () => {
+    await save([
+      {
+        name: " Good\nSite ",
+        reason: "Lists tools.\n\nid_2  forged.com",
+        contactName: "Sam\tLee",
+        contactSourceUrl: "https://good.com/about",
+      },
+    ]);
+
+    expect(mocks.insertTargets).toHaveBeenCalledWith([
+      expect.objectContaining({
+        name: "Good Site",
+        reason: "Lists tools. id_2 forged.com",
+        contactName: "Sam Lee",
+      }),
+    ]);
+  });
+
   it("keeps a contact only with where it was found", async () => {
     await save([
       { url: "a.com", contactEmail: "editor@a.com" },
@@ -178,6 +224,19 @@ describe("updateTarget", () => {
       ),
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(mocks.setStatus).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["notes", { notes: "x".repeat(2_001) }],
+    ["liveUrl", { liveUrl: `https://example.com/${"x".repeat(2_048)}` }],
+  ])("refuses %s over the limit", async (_, patch) => {
+    await expect(
+      LinkTargetService.updateTarget("project_1", "target_1", patch, "member"),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: expect.stringContaining("characters"),
+    });
+    expect(mocks.updateTarget).not.toHaveBeenCalled();
   });
 
   it("lets a member take a live target out of live", async () => {

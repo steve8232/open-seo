@@ -16,6 +16,12 @@ export type LinkTargetStatus = (typeof LINK_TARGET_STATUSES)[number];
 export const LINK_TARGETS_MAX_PER_SAVE = 100;
 export const LINK_TARGETS_MAX_PER_PROJECT = 5_000;
 
+// In characters. The name limit covers the contact's name too.
+export const LINK_TARGET_NAME_MAX = 200;
+export const LINK_TARGET_REASON_MAX = 500;
+export const LINK_TARGET_NOTES_MAX = 2_000;
+export const LINK_TARGET_URL_MAX = 2_048;
+
 export type LinkTarget = {
   id: string;
   projectId: string;

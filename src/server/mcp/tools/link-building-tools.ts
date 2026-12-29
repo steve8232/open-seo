@@ -14,7 +14,11 @@ import { formatCount } from "@/shared/format";
 import {
   LINK_TARGETS_MAX_PER_SAVE,
   LINK_TARGET_KINDS,
+  LINK_TARGET_NAME_MAX,
+  LINK_TARGET_NOTES_MAX,
+  LINK_TARGET_REASON_MAX,
   LINK_TARGET_STATUSES,
+  LINK_TARGET_URL_MAX,
   type LinkTarget,
 } from "@/types/schemas/link-building";
 
@@ -39,20 +43,30 @@ const newTargetSchema = z.object({
     .string()
     .min(1)
     .describe(
-      "The page a link could come from, or the site's domain. Must be a website address (http or https).",
+      `The page a link could come from, or the site's domain. Must be a website address (http or https), at most ${formatCount(LINK_TARGET_URL_MAX)} characters.`,
     ),
-  name: z.string().optional().describe("The site's or publication's name."),
+  name: z
+    .string()
+    .optional()
+    .describe(
+      `The site's or publication's name, at most ${LINK_TARGET_NAME_MAX} characters.`,
+    ),
   reason: z
     .string()
     .min(1)
-    .describe("Why this site is worth a link. The member reads it to decide."),
-  contactName: z.string().optional(),
+    .describe(
+      `Why this site is worth a link, in at most ${LINK_TARGET_REASON_MAX} characters. The member reads it to decide.`,
+    ),
+  contactName: z
+    .string()
+    .optional()
+    .describe(`At most ${LINK_TARGET_NAME_MAX} characters.`),
   contactEmail: z.string().optional(),
   contactSourceUrl: z
     .string()
     .optional()
     .describe(
-      "The page where the contact was found. Without it the contact name and email are not saved. Never guess an email address.",
+      `The page where the contact was found, at most ${formatCount(LINK_TARGET_URL_MAX)} characters. Without it the contact name and email are not saved. Never guess an email address.`,
     ),
 });
 
@@ -62,7 +76,7 @@ const saveInputSchema = {
     .array(newTargetSchema)
     .min(1)
     .describe(
-      `Up to ${LINK_TARGETS_MAX_PER_SAVE} targets. Split a longer list into several calls.`,
+      `Up to ${LINK_TARGETS_MAX_PER_SAVE} targets. Split a longer list into several calls. A target with a value over its limit is refused and the rest are saved.`,
     ),
 } as const;
 
@@ -92,10 +106,15 @@ export const saveLinkTargetsTool = {
   handler: withMcpProjectAuth(
     async (args: z.infer<z.ZodObject<typeof saveInputSchema>>, context) => {
       await requireLinkBuilding();
-      const { added, known, refused } = await LinkTargetService.saveTargets(
+      const { added, known, ...saved } = await LinkTargetService.saveTargets(
         args.projectId,
         args.targets,
       );
+      // An address can be refused for its length, so don't repeat all of it.
+      const refused = saved.refused.map(({ entry, reason }) => ({
+        entry: truncatePreview(entry),
+        reason,
+      }));
 
       const path = linkBuildingPath(args.projectId);
       return mcpResponse({
@@ -255,7 +274,7 @@ const updateInputSchema = {
     .string()
     .optional()
     .describe(
-      "Replaces the target's existing notes. Read them with list_link_targets first and include what should be kept.",
+      `Replaces the target's existing notes, at most ${formatCount(LINK_TARGET_NOTES_MAX)} characters. Read them with list_link_targets first and include what should be kept.`,
     ),
   status: z
     .enum(["declined", "needs_person"])

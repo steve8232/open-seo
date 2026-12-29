@@ -9,6 +9,10 @@ import {
   LINK_TARGETS_MAX_PER_PROJECT,
   LINK_TARGETS_MAX_PER_SAVE,
   LINK_TARGET_KINDS,
+  LINK_TARGET_NAME_MAX,
+  LINK_TARGET_NOTES_MAX,
+  LINK_TARGET_REASON_MAX,
+  LINK_TARGET_URL_MAX,
   type LinkTarget,
   type LinkTargetKind,
   type LinkTargetStatus,
@@ -19,6 +23,23 @@ import {
 // Every caller (server function or MCP tool) comes through here. Authorization
 // is NOT done here: the caller has already authorized `projectId` and every
 // query is scoped to it.
+
+/** What to say about the first of these values over its limit, or null. */
+function overLimit(
+  values: [field: string, value: string | undefined, max: number][],
+): string | null {
+  for (const [field, value, max] of values) {
+    if (value && value.length > max) {
+      return `${field} is ${formatCount(value.length)} characters; the limit is ${formatCount(max)}.`;
+    }
+  }
+  return null;
+}
+
+/** Web text on one line, so a line break in it cannot pass for a new row. */
+function oneLine(text = "") {
+  return text.replace(/\s+/g, " ").trim();
+}
 
 /** The site and page behind a model-supplied address, or null to refuse it. */
 function parseAddress(input: string) {
@@ -70,13 +91,31 @@ async function saveTargets(
     string,
     Omit<LinkTarget, "createdAt" | "updatedAt">
   >();
-  for (const entry of entries) {
+  for (const proposed of entries) {
+    const entry = {
+      ...proposed,
+      name: oneLine(proposed.name),
+      reason: oneLine(proposed.reason),
+      contactName: oneLine(proposed.contactName),
+    };
     const address = parseAddress(entry.url);
     if (!address) {
       refused.push({
         entry: entry.url,
         reason: "Not an http(s) address of a website.",
       });
+      continue;
+    }
+    const tooLong = overLimit([
+      // The parsed page is what gets stored, and escaping can lengthen it.
+      ["url", address.pageUrl ?? entry.url, LINK_TARGET_URL_MAX],
+      ["name", entry.name, LINK_TARGET_NAME_MAX],
+      ["reason", entry.reason, LINK_TARGET_REASON_MAX],
+      ["contactName", entry.contactName, LINK_TARGET_NAME_MAX],
+      ["contactSourceUrl", entry.contactSourceUrl, LINK_TARGET_URL_MAX],
+    ]);
+    if (tooLong) {
+      refused.push({ entry: entry.url, reason: tooLong });
       continue;
     }
     const key = `${entry.kind} ${address.site}`;
@@ -218,6 +257,11 @@ async function updateTarget(
     );
   }
 
+  const tooLong = overLimit([
+    ["The note", notes, LINK_TARGET_NOTES_MAX],
+    ["The live link", liveUrl, LINK_TARGET_URL_MAX],
+  ]);
+  if (tooLong) throw new AppError("VALIDATION_ERROR", tooLong);
   if (liveUrl !== undefined && !safeHttpUrl(liveUrl)) {
     throw new AppError(
       "VALIDATION_ERROR",
