@@ -73,6 +73,21 @@ export function foreignProjectCalls(b: Tenant, seeded: SeededData): ToolCall[] {
       name: "delete_report_template",
       arguments: { projectId, templateId: seeded.templateId },
     },
+    { name: "list_link_targets", arguments: { projectId } },
+    {
+      name: "save_link_targets",
+      arguments: {
+        projectId,
+        targets: [
+          { kind: "outreach", url: "https://example.com", reason: INTRUDER },
+        ],
+      },
+    },
+    {
+      name: "update_link_target",
+      // No link target is seeded; the project gate rejects before any lookup.
+      arguments: { projectId, targetId: crypto.randomUUID(), notes: INTRUDER },
+    },
     { name: "export_ai_visibility_data", arguments: { projectId } },
     { name: "get_audit_status", arguments: { projectId } },
     { name: "archive_project", arguments: { projectId } },

@@ -120,6 +120,11 @@ import {
   listReportTemplatesTool,
   saveReportTemplateTool,
 } from "@/server/mcp/tools/report-template-tools";
+import {
+  listLinkTargetsTool,
+  saveLinkTargetsTool,
+  updateLinkTargetTool,
+} from "@/server/mcp/tools/link-building-tools";
 import { getSuggestedKeywordsTool } from "@/server/mcp/tools/get-suggested-keywords";
 import { researchKeywordsTool } from "@/server/mcp/tools/research-keywords";
 import { saveKeywordsTool } from "@/server/mcp/tools/save-keywords";
@@ -316,4 +321,7 @@ export function registerOpenSeoTools(
   register(listReportTemplatesTool);
   register(saveReportTemplateTool);
   register(deleteReportTemplateTool);
+  register(saveLinkTargetsTool);
+  register(listLinkTargetsTool);
+  register(updateLinkTargetTool);
 }

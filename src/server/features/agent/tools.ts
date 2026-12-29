@@ -33,6 +33,7 @@ const projectWrites = new Set([
   "run_site_audit",
   "save_ai_visibility_tracker",
   "save_keywords",
+  "save_link_targets",
   "save_project_website_setup",
   "save_report",
   "save_report_template",
@@ -43,6 +44,7 @@ const projectWrites = new Set([
   "set_search_console_site",
   "submit_indexnow_urls",
   "update_ai_research_keywords",
+  "update_link_target",
   "update_project_context",
 ]);
 
