@@ -1,6 +1,7 @@
 import { tool, toolSearch, type ToolSet } from "ai";
 import { isPlainObject, omit } from "remeda";
 import { z } from "zod";
+import { linkBuildingAvailable } from "@/server/features/link-building/access";
 import { asAppError } from "@/server/lib/errors";
 import { registerOpenSeoTools, type ToolArgs } from "@/server/mcp/catalog";
 import { instrumentMcpToolHandler } from "@/server/mcp/instrumentation";
@@ -107,7 +108,7 @@ function skillBody(name: string) {
   return skill.body;
 }
 
-export function createAgentTools(
+export async function createAgentTools(
   projectId: string,
   activity: Activity[],
   starter?: StarterSkill,
@@ -295,7 +296,7 @@ export function createAgentTools(
         },
       });
     },
-    { aliases: false },
+    { aliases: false, linkBuilding: await linkBuildingAvailable() },
   );
   return {
     tools,

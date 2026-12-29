@@ -11,5 +11,10 @@ export async function linkBuildingAvailable(): Promise<boolean> {
 }
 
 export async function requireLinkBuilding(): Promise<void> {
-  if (!(await linkBuildingAvailable())) throw new AppError("NOT_FOUND");
+  if (!(await linkBuildingAvailable())) {
+    throw new AppError(
+      "NOT_FOUND",
+      "Link building is not available on this install.",
+    );
+  }
 }

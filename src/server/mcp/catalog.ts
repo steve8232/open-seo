@@ -190,7 +190,14 @@ export function registerOpenSeoTools(
   register: <Input extends ToolSchema, Output extends ToolSchema>(
     tool: OpenSeoToolDefinition<Input, Output>,
   ) => void,
-  { aliases = true } = {},
+  {
+    aliases = true,
+    linkBuilding,
+  }: {
+    aliases?: boolean;
+    /** From `linkBuildingAvailable()`: some installs do not have the feature. */
+    linkBuilding: boolean;
+  },
 ) {
   register(whoamiTool);
   register(listProjectsTool);
@@ -321,7 +328,9 @@ export function registerOpenSeoTools(
   register(listReportTemplatesTool);
   register(saveReportTemplateTool);
   register(deleteReportTemplateTool);
-  register(saveLinkTargetsTool);
-  register(listLinkTargetsTool);
-  register(updateLinkTargetTool);
+  if (linkBuilding) {
+    register(saveLinkTargetsTool);
+    register(listLinkTargetsTool);
+    register(updateLinkTargetTool);
+  }
 }

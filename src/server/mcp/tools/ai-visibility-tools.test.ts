@@ -69,9 +69,9 @@ beforeEach(() => {
 });
 
 describe("AI visibility assistant tools", () => {
-  it("registers the AI visibility tools in MCP", () => {
+  it("registers the AI visibility tools in MCP", async () => {
     const register = vi.spyOn(McpServer.prototype, "registerTool");
-    createOpenSeoMcpServer({ openSeoAuth: context.auth });
+    await createOpenSeoMcpServer({ openSeoAuth: context.auth });
     const tools = Object.values(definitions);
     for (const tool of tools) {
       expect(register.mock.calls.some(([name]) => name === tool.name)).toBe(

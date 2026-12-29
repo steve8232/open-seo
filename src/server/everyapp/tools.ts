@@ -8,6 +8,7 @@ import {
 } from "@every-app/sdk/server";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { resolveEveryAppUserContext } from "@/middleware/ensure-user/everyApp";
+import { linkBuildingAvailable } from "@/server/features/link-building/access";
 import { asAppError } from "@/server/lib/errors";
 import { serveEveryAppRequest } from "@/server/lib/gateway-attribution";
 import type { ToolContext } from "@/server/mcp/context";
@@ -101,28 +102,30 @@ function everyAppTool<Input extends ToolSchema, Output extends ToolSchema>(
   };
 }
 
-// Link building exists only on a self-hosted install, so its tools stay out.
-const EXCLUDED_TOOLS = new Set([
-  "save_link_targets",
-  "list_link_targets",
-  "update_link_target",
-]);
-
-function openSeoToolSet() {
+async function openSeoToolSet() {
   const tools: Record<string, ToolDefinition> = {};
-  registerOpenSeoTools((tool) => {
-    if (EXCLUDED_TOOLS.has(tool.name)) return;
-    tools[tool.name] = everyAppTool(tool);
-  });
+  registerOpenSeoTools(
+    (tool) => {
+      tools[tool.name] = everyAppTool(tool);
+    },
+    { linkBuilding: await linkBuildingAvailable() },
+  );
   return defineTools(tools, { instructions: INSTRUCTIONS });
 }
+
+let app: ReturnType<typeof everyApp<Env>> | undefined;
 
 /**
  * Answers the gateway's tools contract (`/__everyapp/tools/*`): the catalog
  * at deploy, and each call. Loaded on the first tools request only, like the
  * MCP stack in the other modes.
  */
-export const everyAppTools = everyApp<Env>(
-  () => new Response("Not found", { status: 404 }),
-  { tools: openSeoToolSet() },
-);
+export const everyAppTools = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    // Built once per isolate, on a request because it reads the auth mode.
+    app ??= everyApp<Env>(() => new Response("Not found", { status: 404 }), {
+      tools: await openSeoToolSet(),
+    });
+    return app.fetch(request, env, ctx);
+  },
+};

@@ -66,7 +66,7 @@ function closedOutputPaths(schema: unknown, path: string): string[] {
 
 describe("published MCP output schemas", () => {
   it("allows added fields in every registered tool, including nested objects", async () => {
-    const server = createOpenSeoMcpServer(
+    const server = await createOpenSeoMcpServer(
       createWorkersOAuthMcpProps({
         userId: "user_test",
         userEmail: "test@example.com",
