@@ -21,9 +21,12 @@ it.each([
   ["get_google_analytics_key_events", "get_analytics_conversions"],
 ])("keeps %s working as %s", (oldName, newName) => {
   const tools = new Map<string, { handler: unknown; title?: string }>();
-  registerOpenSeoTools((tool) => {
-    tools.set(tool.name, { handler: tool.handler, title: tool.config.title });
-  });
+  registerOpenSeoTools(
+    (tool) => {
+      tools.set(tool.name, { handler: tool.handler, title: tool.config.title });
+    },
+    { linkBuilding: true },
+  );
 
   expect(tools.get(oldName)?.title).toBeTruthy();
   expect(tools.get(newName)?.title).toBeTruthy();

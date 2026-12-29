@@ -6,6 +6,7 @@ import {
   ClipboardTextIcon,
   FileTextIcon,
   GlobeIcon,
+  HandshakeIcon,
   SquaresFourIcon,
   LinkIcon,
   MagnifyingGlassIcon,
@@ -13,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
+import { isLinkBuildingClientMode } from "@/lib/auth-mode";
 import { SparkScanIcon } from "./SparkScanIcon";
 
 export enum Tool {
@@ -110,9 +112,18 @@ export function getProjectNavGroups(
           params,
           icon: FileTextIcon,
         },
-      ]).filter(
-        (item) => item.to !== "/agent" || (!readOnly && hasAgentAccess),
-      ),
+        {
+          label: "Link building",
+          to: "/p/$projectId/link-building",
+          params,
+          icon: HandshakeIcon,
+        },
+      ]).filter((item) => {
+        if (item.to === "/agent") return !readOnly && hasAgentAccess;
+        if (item.to === "/p/$projectId/link-building")
+          return isLinkBuildingClientMode();
+        return true;
+      }),
     },
     {
       label: "My Site",

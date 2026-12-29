@@ -3,6 +3,7 @@ import {
   type StandardSchemaWithJSON,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { linkBuildingAvailable } from "@/server/features/link-building/access";
 import { createMcpToolContext, type McpProps } from "@/server/mcp/context";
 import { objectSchema } from "@/server/mcp/output-schemas";
 import { memoizeJsonSchema } from "@/server/mcp/json-schema-memo";
@@ -116,7 +117,7 @@ function registerOpenSeoTool<
   );
 }
 
-export function createOpenSeoMcpServer(
+export async function createOpenSeoMcpServer(
   authProps: McpProps,
   supportsApps = false,
 ) {
@@ -163,7 +164,9 @@ export function createOpenSeoMcpServer(
     register(showSearchConsolePerformanceTool);
   }
 
-  registerOpenSeoTools(register);
+  registerOpenSeoTools(register, {
+    linkBuilding: await linkBuildingAvailable(),
+  });
 
   return server;
 }

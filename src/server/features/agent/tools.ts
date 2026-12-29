@@ -1,6 +1,7 @@
 import { tool, toolSearch, type ToolSet } from "ai";
 import { isPlainObject, omit } from "remeda";
 import { z } from "zod";
+import { linkBuildingAvailable } from "@/server/features/link-building/access";
 import { asAppError } from "@/server/lib/errors";
 import { registerOpenSeoTools, type ToolArgs } from "@/server/mcp/catalog";
 import { instrumentMcpToolHandler } from "@/server/mcp/instrumentation";
@@ -33,6 +34,7 @@ const projectWrites = new Set([
   "run_site_audit",
   "save_ai_visibility_tracker",
   "save_keywords",
+  "save_link_targets",
   "save_project_website_setup",
   "save_report",
   "save_report_template",
@@ -43,6 +45,7 @@ const projectWrites = new Set([
   "set_search_console_site",
   "submit_indexnow_urls",
   "update_ai_research_keywords",
+  "update_link_target",
   "update_project_context",
 ]);
 
@@ -105,7 +108,7 @@ function skillBody(name: string) {
   return skill.body;
 }
 
-export function createAgentTools(
+export async function createAgentTools(
   projectId: string,
   activity: Activity[],
   starter?: StarterSkill,
@@ -293,7 +296,7 @@ export function createAgentTools(
         },
       });
     },
-    { aliases: false },
+    { aliases: false, linkBuilding: await linkBuildingAvailable() },
   );
   return {
     tools,

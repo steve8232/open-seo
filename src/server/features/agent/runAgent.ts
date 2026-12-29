@@ -107,7 +107,7 @@ export async function runAgent({
   const { model, exhausted } = await turnModel();
   metrics.model = model.modelId;
   const { project, projectId } = user;
-  const { tools, actions, workflow } = createAgentTools(
+  const { tools, actions, workflow } = await createAgentTools(
     projectId,
     turn.activity,
     skill,

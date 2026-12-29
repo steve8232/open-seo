@@ -10,7 +10,7 @@ vi.mock("@/server/features/projects/services/ProjectService", () => ({
 }));
 
 it("keeps project selection out of agent tools and authorizes the current project", async () => {
-  const { tools, actions } = createAgentTools("selected", []);
+  const { tools, actions } = await createAgentTools("selected", []);
   const schema = asSchema(tools.scrape_page.inputSchema);
   expect((await schema.jsonSchema).properties).not.toHaveProperty("projectId");
   const scrape = actions.get("scrape_page");
@@ -32,7 +32,7 @@ it("keeps project selection out of agent tools and authorizes the current projec
 });
 
 it("ignores only projectId when the SDK validates a strict project tool", async () => {
-  const { tools } = createAgentTools("selected", []);
+  const { tools } = await createAgentTools("selected", []);
   const schema = asSchema(tools.search_local_businesses.inputSchema);
   const input = { near: { latitude: 48, longitude: -122, radiusKm: 5 } };
   expect(await schema.validate?.({ ...input, projectId: "another" })).toEqual({

@@ -4,6 +4,7 @@ export * from "./website-connections.schema";
 export * from "./project-context.schema";
 export * from "./reports.schema";
 export * from "./report-templates.schema";
+export * from "./link-building.schema";
 export * from "./audit.schema";
 export * from "./notifications.schema";
 export * from "./retired-chat.schema";

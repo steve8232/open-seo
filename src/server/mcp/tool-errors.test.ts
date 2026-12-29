@@ -28,7 +28,7 @@ vi.mock("@/server/lib/self-host-telemetry", () => ({
 }));
 
 async function connectClient() {
-  const server = createOpenSeoMcpServer(
+  const server = await createOpenSeoMcpServer(
     createWorkersOAuthMcpProps({
       userId: "user_test",
       userEmail: "test@example.com",

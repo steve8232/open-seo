@@ -51,6 +51,7 @@ export const {
   projectResearchLog,
   reports,
   reportTemplates,
+  linkTargets,
   audits,
   auditSchedules,
   auditPages,
