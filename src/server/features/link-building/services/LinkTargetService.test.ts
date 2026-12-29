@@ -63,6 +63,7 @@ beforeEach(() => {
   mocks.insertTargets.mockImplementation(async (rows: { id: string }[]) =>
     rows.map((row) => row.id),
   );
+  mocks.setStatus.mockResolvedValue(1);
 });
 
 describe("saveTargets", () => {
@@ -260,12 +261,25 @@ describe("updateTarget", () => {
       "member",
     );
 
-    expect(mocks.setStatus).toHaveBeenCalledWith(
-      "project_1",
-      ["target_1"],
-      "declined",
-      "closedAt",
-    );
+    expect(mocks.setStatus).toHaveBeenCalledWith("project_1", ["target_1"], {
+      from: ["live"],
+      to: "declined",
+    });
+  });
+
+  it("refuses a status change when the target moved in the meantime", async () => {
+    mocks.setStatus.mockResolvedValue(0);
+
+    await expect(
+      LinkTargetService.updateTarget(
+        "project_1",
+        "target_1",
+        { status: "declined", notes: "Not a fit" },
+        "member",
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    // The note must not be saved when the status it came with was refused.
+    expect(mocks.updateTarget).not.toHaveBeenCalled();
   });
 
   it("corrects a live link that is sent again with its status", async () => {
@@ -280,27 +294,31 @@ describe("updateTarget", () => {
       "member",
     );
 
-    expect(mocks.updateTarget).toHaveBeenCalledWith("project_1", "target_1", {
+    expect(mocks.setStatus).toHaveBeenCalledWith("project_1", ["target_1"], {
+      from: ["live"],
+      to: "live",
       liveUrl: "https://example.com/new",
     });
   });
 });
 
 describe("approveTargets", () => {
-  it("approves only targets that are waiting", async () => {
+  it("approves only targets that are waiting and reports how many", async () => {
     mocks.getTargets.mockResolvedValue([
       stored({ id: "a", status: "found" }),
       stored({ id: "b", status: "live" }),
     ]);
 
-    await LinkTargetService.approveTargets("project_1", ["a", "b"]);
+    const result = await LinkTargetService.approveTargets("project_1", [
+      "a",
+      "b",
+    ]);
 
-    expect(mocks.setStatus).toHaveBeenCalledWith(
-      "project_1",
-      ["a"],
-      "approved",
-      "approvedAt",
-    );
+    expect(mocks.setStatus).toHaveBeenCalledWith("project_1", ["a", "b"], {
+      from: ["found", "needs_person"],
+      to: "approved",
+    });
+    expect(result).toEqual({ approved: 1 });
   });
 
   it("changes nothing when an id is not in this project", async () => {

@@ -54,6 +54,7 @@ beforeEach(() => {
     inPeriod: { found: 1, approved: 0, live: 0 },
     liveLinks: [],
   });
+  mocks.setStatus.mockResolvedValue(1);
 });
 
 const list = (args: { from?: string; to?: string } = {}) =>
@@ -118,12 +119,10 @@ describe("update_link_target", () => {
 
       await update({ status: "declined" });
 
-      expect(mocks.setStatus).toHaveBeenCalledWith(
-        "project_1",
-        ["target_1"],
-        "declined",
-        "closedAt",
-      );
+      expect(mocks.setStatus).toHaveBeenCalledWith("project_1", ["target_1"], {
+        from: [status],
+        to: "declined",
+      });
     },
   );
 
