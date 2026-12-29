@@ -28,27 +28,29 @@ The project-context tools are free and shared with the app and other agents.
 
 ## Save to Link building
 
-If `save_link_targets` is available, deliver by saving the prospects. Do not write a report and do not call `save_report`.
+If `save_link_targets` is available, deliver by saving the prospects. By default, do not write a report and do not call `save_report`. If the user asks for a report or names a report template, save the prospects and also deliver as a report.
 
 1. Save every prospect you kept, one entry per site, at most 100 entries per call:
    - `url`: the page a link could come from, or the site's domain.
    - `name`: the site or publication.
    - `kind`: `directory` for directories and listing sites, `outreach` for everything else.
-   - `reason`: the outreach angle and why this page would link, in one or two sentences.
+   - `reason`: the outreach angle and why this page would link, in one or two sentences. Say here when the site is a direct competitor or a likely paid placement.
    - `contactName`, `contactEmail`, `contactSourceUrl`: only for a contact you actually found. Always set `contactSourceUrl` to the page you found it on, or the contact is dropped.
-2. Reply in chat with:
+2. If you are not also delivering a report, reply in chat with:
    - How many were added, already known and refused.
    - Who to contact first.
+   - For each kept prospect with no contact found, the next best contact-discovery step.
    - The outreach draft for each angle. Say to personalize the first sentence for each page before sending.
    - The link to the Link building page that the tool returns. A member approves targets there.
+3. If you are also delivering a report, reply as the report format says, and add how many were saved and the Link building page link.
 
 Do not approve, contact or submit anything.
 
-If `save_link_targets` is not listed, or it answers `NOT_FOUND` because this install does not have the feature, deliver as a report instead.
+If `save_link_targets` is not listed, or it answers `NOT_FOUND` because this install does not have the feature, deliver as a report instead. If it refuses for another reason and nothing was saved, such as the member not being able to make changes or the project being at its target limit, tell the user what the tool said and deliver as a report.
 
 ## Deliver as a report
 
-Use this only when the prospects cannot be saved to Link building.
+Use this when the prospects cannot be saved to Link building, or when the user asks for a report or names a report template.
 
 Deliver through the `seo-report` skill, saving with `skill: "link-prospecting"`. If that skill is not available, say so and stop before writing HTML.
 

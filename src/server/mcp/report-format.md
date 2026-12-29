@@ -27,7 +27,7 @@ The plan is at the top, so there is no closing list of next steps: it would repe
 
 The producing skill's Output format says what a move is for that kind of report, what its facts and evidence are, and which data sections follow. It does not change this order.
 
-**Link building.** When a report covers link building, call `list_link_targets` with `from` and `to` set to the report's period. State how many targets were found, approved and went live in that period, then list the live links. Say nothing about link building when the tool is missing, refuses or returns no targets.
+**Link building.** When a report covers link building, call `list_link_targets` with `from` and `to` set to the report's period. State how many targets were found, approved and went live in that period, then list the live links. When the tool is missing, refuses or returns no targets, leave these counts and live links out and do not mention them. This does not limit link advice or prospects the report found itself.
 
 ## Writing rules
 
