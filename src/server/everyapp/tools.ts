@@ -101,9 +101,17 @@ function everyAppTool<Input extends ToolSchema, Output extends ToolSchema>(
   };
 }
 
+// Link building exists only on a self-hosted install, so its tools stay out.
+const EXCLUDED_TOOLS = new Set([
+  "save_link_targets",
+  "list_link_targets",
+  "update_link_target",
+]);
+
 function openSeoToolSet() {
   const tools: Record<string, ToolDefinition> = {};
   registerOpenSeoTools((tool) => {
+    if (EXCLUDED_TOOLS.has(tool.name)) return;
     tools[tool.name] = everyAppTool(tool);
   });
   return defineTools(tools, { instructions: INSTRUCTIONS });
