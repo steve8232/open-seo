@@ -270,7 +270,7 @@ export const updateLinkTargetTool = {
   config: {
     title: "Update link target",
     description:
-      "Add notes to a link target, decline it, or flag that it needs a person. It cannot approve a target or mark it live: both happen only on the Link building page. Call list_link_targets to find the targetId. Uses no credits.",
+      "Add notes to a link target, decline it, or flag that it needs a person. It cannot approve a target or mark it live: both happen only on the Link building page. A live target's status cannot be changed; only its notes can. Call list_link_targets to find the targetId. Uses no credits.",
     inputSchema: updateInputSchema,
     outputSchema: updateOutputSchema,
     annotations: {

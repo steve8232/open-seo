@@ -171,6 +171,26 @@ describe("updateTarget", () => {
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(mocks.setStatus).not.toHaveBeenCalled();
   });
+
+  it("keeps a live target live but lets its notes change", async () => {
+    mocks.getTargets.mockResolvedValue([stored({ status: "live" })]);
+
+    await expect(
+      LinkTargetService.updateTarget("project_1", "target_1", {
+        status: "declined",
+        notes: "x",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(mocks.setStatus).not.toHaveBeenCalled();
+    expect(mocks.updateTarget).not.toHaveBeenCalled();
+
+    await LinkTargetService.updateTarget("project_1", "target_1", {
+      notes: "x",
+    });
+    expect(mocks.updateTarget).toHaveBeenCalledWith("project_1", "target_1", {
+      notes: "x",
+    });
+  });
 });
 
 describe("approveTargets", () => {

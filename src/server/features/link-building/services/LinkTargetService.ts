@@ -207,6 +207,14 @@ async function updateTarget(
   const [target] = await requireTargets(projectId, [id]);
   const { status, notes, liveUrl } = patch;
 
+  // A won link must not drop out of a client report.
+  if (status && target.status === "live") {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "This link is live, so its status stays live. Add a note instead.",
+    );
+  }
+
   if (liveUrl !== undefined && !safeHttpUrl(liveUrl)) {
     throw new AppError(
       "VALIDATION_ERROR",
