@@ -96,6 +96,12 @@ export function isEveryAppClientAuthMode() {
   return isEveryAppAuthMode(import.meta.env.AUTH_MODE);
 }
 
+// Link building exists only on a self-hosted install. The server's gate is
+// requireLinkBuilding(); this one only decides what the client shows.
+export function isLinkBuildingClientMode() {
+  return !isHostedClientAuthMode() && !isEveryAppClientAuthMode();
+}
+
 export function isEmailVerificationBypassed() {
   // Local-dev escape hatch (BYPASS_EMAIL_VERIFICATION=true). The server skips
   // verification and never marks users emailVerified, so the client must treat
