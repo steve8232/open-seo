@@ -40,6 +40,7 @@ import {
   type LinkTargetStatus,
 } from "@/types/schemas/link-building";
 import {
+  DetailsDialog,
   linkTargetsQueryKey,
   LiveLinkDialog,
   NotesDialog,
@@ -90,7 +91,7 @@ export function LinkBuildingPage({
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState<{
-    kind: "live" | "notes";
+    kind: "live" | "notes" | "details";
     target: LinkTarget;
   } | null>(null);
 
@@ -150,7 +151,7 @@ export function LinkBuildingPage({
   const update = useUpdateTarget(projectId);
 
   const act = (target: LinkTarget, action: TargetAction) => {
-    if (action === "live" || action === "notes") {
+    if (action === "live" || action === "notes" || action === "details") {
       setDialog({ kind: action, target });
       return;
     }
@@ -245,8 +246,8 @@ export function LinkBuildingPage({
             selection={
               readOnly ? undefined : { selected, onChange: setSelected }
             }
-            onAction={readOnly ? undefined : act}
-            onViewNotes={(target) => setDialog({ kind: "notes", target })}
+            readOnly={readOnly}
+            onAction={act}
           />
         )}
       </Panel>
@@ -311,11 +312,10 @@ export function LinkBuildingPage({
         />
       ) : null}
       {dialog?.kind === "notes" ? (
-        <NotesDialog
-          target={dialog.target}
-          readOnly={readOnly}
-          onClose={() => setDialog(null)}
-        />
+        <NotesDialog target={dialog.target} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === "details" ? (
+        <DetailsDialog target={dialog.target} onClose={() => setDialog(null)} />
       ) : null}
     </>
   );

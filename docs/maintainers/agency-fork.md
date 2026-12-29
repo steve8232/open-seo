@@ -71,12 +71,6 @@ Limits: 100 targets per save, 5,000 per project, reason 500 characters, name and
 
 ## Known gaps in part 1
 
-Fix before part 3 ships:
-
-- Phones hide the page, contact and reason columns, so a member approves without seeing them.
-
-Smaller, open:
-
 - Approving triggers nothing yet; later parts act on it.
 - Members cannot add a target by hand. Only the agent can.
 - The list tool has no paging past 200 rows, and many long notes can overflow its text limit.

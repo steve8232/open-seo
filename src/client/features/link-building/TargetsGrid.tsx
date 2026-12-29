@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import {
   DotsThreeIcon,
+  InfoIcon,
   LinkIcon,
-  NoteIcon,
   NotePencilIcon,
   ProhibitIcon,
   UserIcon,
@@ -42,7 +42,12 @@ const STATUS_COLORS: Record<LinkTargetStatus, string> = {
   declined: "var(--o-ink-4)",
 };
 
-export type TargetAction = "declined" | "needs_person" | "live" | "notes";
+export type TargetAction =
+  | "declined"
+  | "needs_person"
+  | "live"
+  | "notes"
+  | "details";
 
 const nil = <span className="o-nil">–</span>;
 
@@ -147,7 +152,7 @@ const columns: GridColumn<LinkTarget>[] = [
     header: "Why",
     width: "minmax(180px, 1.7fr)",
     hideBelow: 560,
-    // A note takes the reason's second line, and opens in full from the row's action.
+    // A note takes the reason's second line, and opens in full from the row's details.
     cell: ({ reason, notes }) =>
       notes ? (
         <TwoLines
@@ -220,16 +225,16 @@ export function TargetsGrid({
   targets,
   loading,
   selection,
+  readOnly,
   onAction,
-  onViewNotes,
 }: {
   targets: LinkTarget[];
   loading: boolean;
-  /** Selection and `onAction` are left out for viewers, who can only read. */
+  /** Left out for viewers. */
   selection?: { selected: Set<string>; onChange: (next: Set<string>) => void };
-  onAction?: (target: LinkTarget, action: TargetAction) => void;
-  /** Viewers' one row action, on rows that have notes. */
-  onViewNotes: (target: LinkTarget) => void;
+  /** Viewers' one row action is "details". */
+  readOnly: boolean;
+  onAction: (target: LinkTarget, action: TargetAction) => void;
 }) {
   return (
     // Taller rows: names, contacts and reasons take two lines.
@@ -245,22 +250,22 @@ export function TargetsGrid({
         actionsVisible
         actionsWidth="48px"
         rowActions={(target) =>
-          onAction ? (
+          readOnly ? (
+            <button
+              type="button"
+              className="o-btn o-btn-quiet o-sm o-icon-btn"
+              aria-label={`View details for ${target.name ?? target.site}`}
+              title="View details"
+              onClick={() => onAction(target, "details")}
+            >
+              <InfoIcon aria-hidden />
+            </button>
+          ) : (
             <TargetMenu
               target={target}
               onAction={(action) => onAction(target, action)}
             />
-          ) : target.notes ? (
-            <button
-              type="button"
-              className="o-btn o-btn-quiet o-sm o-icon-btn"
-              aria-label={`View notes for ${target.name ?? target.site}`}
-              title="View notes"
-              onClick={() => onViewNotes(target)}
-            >
-              <NoteIcon aria-hidden />
-            </button>
-          ) : null
+          )
         }
       />
     </div>
@@ -296,6 +301,10 @@ function TargetMenu({
         // row and Page Down leaves it.
         onKeyDown={(event) => event.stopPropagation()}
       >
+        <DropdownMenuItem onClick={() => onAction("details")}>
+          <InfoIcon />
+          View details
+        </DropdownMenuItem>
         {status === "declined" ? null : (
           <DropdownMenuItem onClick={() => onAction("declined")}>
             <ProhibitIcon />
