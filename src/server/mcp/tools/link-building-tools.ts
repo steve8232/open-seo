@@ -165,6 +165,9 @@ function targetLine(target: LinkTarget) {
     truncatePreview(target.reason, 100),
     target.contactEmail ?? target.contactName,
     target.liveUrl && `live: ${target.liveUrl}`,
+    // In full, because update_link_target replaces it. Quoted, so its line
+    // breaks survive on the row's one line.
+    target.notes && `notes: ${JSON.stringify(target.notes)}`,
   ]
     .filter(Boolean)
     .join(" | ");
@@ -174,7 +177,7 @@ export const listLinkTargetsTool = {
   name: "list_link_targets",
   config: {
     title: "List link targets",
-    description: `List a project's link building targets and summarize progress for a period (default: the last ${DEFAULT_PERIOD_DAYS} days). This is what the link building section of a report reads; also use it to check what is already saved or to get a targetId. The summary covers all targets whatever the kind and status filters say: current counts by status, how many were found, approved and went live in the period, and the live links. Lists at most ${LIST_MAX_ROWS} rows, newest first. Uses no credits.`,
+    description: `List a project's link building targets and summarize progress for a period (default: the last ${DEFAULT_PERIOD_DAYS} days). This is what the link building section of a report reads; also use it to check what is already saved, to get a targetId, or to read a target's notes before changing them. The summary covers all targets whatever the kind and status filters say: current counts by status, how many were found, approved and went live in the period, and the live links. Lists at most ${LIST_MAX_ROWS} rows, newest first. Uses no credits.`,
     inputSchema: listInputSchema,
     outputSchema: listOutputSchema,
     annotations: {
@@ -231,6 +234,7 @@ export const listLinkTargetsTool = {
             contactSourceUrl: target.contactSourceUrl,
             status: target.status,
             liveUrl: target.liveUrl,
+            notes: target.notes,
             createdAt: target.createdAt,
           })),
           total: targets.length,
@@ -250,7 +254,9 @@ const updateInputSchema = {
   notes: z
     .string()
     .optional()
-    .describe("Replaces the target's existing notes."),
+    .describe(
+      "Replaces the target's existing notes. Read them with list_link_targets first and include what should be kept.",
+    ),
   status: z
     .enum(["declined", "needs_person"])
     .optional()
@@ -270,7 +276,7 @@ export const updateLinkTargetTool = {
   config: {
     title: "Update link target",
     description:
-      "Add notes to a link target, decline it, or flag that it needs a person. It cannot approve a target or mark it live: both happen only on the Link building page. A live target's status cannot be changed; only its notes can. Call list_link_targets to find the targetId. Uses no credits.",
+      "Write a link target's notes, decline it, or flag that it needs a person. It cannot approve a target or mark it live: both happen only on the Link building page. A live target's status cannot be changed; only its notes can. Call list_link_targets first to find the targetId and read the existing notes, because new notes replace them. Uses no credits.",
     inputSchema: updateInputSchema,
     outputSchema: updateOutputSchema,
     annotations: {
