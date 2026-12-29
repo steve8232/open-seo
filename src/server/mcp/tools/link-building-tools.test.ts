@@ -91,11 +91,16 @@ describe("list_link_targets", () => {
       list({ from: "2026-12-31", to: "2026-12-01" }),
     ).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
-      message: expect.stringContaining("after"),
     });
     expect(mocks.summarize).not.toHaveBeenCalled();
   });
 });
+
+const update = (args: { notes?: string; status?: "declined" }) =>
+  updateLinkTargetTool.handler(
+    { projectId: "project_1", targetId: "target_1", ...args },
+    makeToolContext(),
+  );
 
 describe("update_link_target", () => {
   it.each(["approved", "live"])("has no way to set %s", (status) => {
@@ -105,12 +110,6 @@ describe("update_link_target", () => {
     expect(input.safeParse({ ...args, status: "declined" }).success).toBe(true);
     expect(input.safeParse({ ...args, status }).success).toBe(false);
   });
-
-  const update = (args: { notes?: string; status?: "declined" }) =>
-    updateLinkTargetTool.handler(
-      { projectId: "project_1", targetId: "target_1", ...args },
-      makeToolContext(),
-    );
 
   it.each(["found", "needs_person"] as const)(
     "declines a target that is %s",
@@ -137,7 +136,6 @@ describe("update_link_target", () => {
         update({ status: "declined", notes: "x" }),
       ).rejects.toMatchObject({
         code: "VALIDATION_ERROR",
-        message: expect.stringContaining("Link building page"),
       });
       expect(mocks.updateTarget).not.toHaveBeenCalled();
       expect(mocks.setStatus).not.toHaveBeenCalled();

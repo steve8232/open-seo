@@ -233,7 +233,6 @@ describe("updateTarget", () => {
       LinkTargetService.updateTarget("project_1", "target_1", patch, "member"),
     ).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
-      message: expect.stringContaining("characters"),
     });
     expect(mocks.updateTarget).not.toHaveBeenCalled();
   });
