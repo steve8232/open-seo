@@ -146,14 +146,25 @@ const columns: GridColumn<LinkTarget>[] = [
     header: "Why",
     width: "minmax(180px, 1.7fr)",
     hideBelow: 560,
-    cell: ({ reason }) => (
-      <span
-        className="line-clamp-2 leading-5 whitespace-normal text-(--o-ink-2)"
-        title={reason}
-      >
-        {reason}
-      </span>
-    ),
+    // A note takes the reason's second line, so viewers can read it too.
+    cell: ({ reason, notes }) =>
+      notes ? (
+        <TwoLines
+          first={
+            <span className="text-(--o-ink-2)" title={reason}>
+              {reason}
+            </span>
+          }
+          second={<span title={notes}>Note: {notes}</span>}
+        />
+      ) : (
+        <span
+          className="line-clamp-2 leading-5 whitespace-normal text-(--o-ink-2)"
+          title={reason}
+        >
+          {reason}
+        </span>
+      ),
   },
   {
     id: "contact",
