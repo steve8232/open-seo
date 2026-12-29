@@ -104,16 +104,40 @@ export function LiveLinkDialog({
   );
 }
 
+/** The full notes: a form for members, plain text for viewers. */
 export function NotesDialog({
   target,
+  readOnly,
   onClose,
 }: {
   target: LinkTarget;
+  readOnly: boolean;
   onClose: () => void;
 }) {
   const inputId = useId();
   const [notes, setNotes] = useState(target.notes ?? "");
   const update = useUpdateTarget(target.projectId);
+
+  if (readOnly) {
+    return (
+      <GlassDialog
+        title="Notes"
+        description={target.name ?? target.site}
+        onClose={onClose}
+        actions={<Btn onClick={onClose}>Close</Btn>}
+      >
+        <div
+          // Focusable, so the keyboard can scroll a long note.
+          tabIndex={0}
+          role="region"
+          aria-label="Notes"
+          className="max-h-[50vh] overflow-y-auto rounded-sm wrap-anywhere whitespace-pre-wrap outline-offset-4 focus-visible:outline-2 focus-visible:outline-(--o-focus)"
+        >
+          {target.notes}
+        </div>
+      </GlassDialog>
+    );
+  }
 
   return (
     <GlassDialog

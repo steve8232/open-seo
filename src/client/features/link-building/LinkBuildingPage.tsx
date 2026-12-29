@@ -242,6 +242,7 @@ export function LinkBuildingPage({
               readOnly ? undefined : { selected, onChange: setSelected }
             }
             onAction={readOnly ? undefined : act}
+            onViewNotes={(target) => setDialog({ kind: "notes", target })}
           />
         )}
       </Panel>
@@ -306,7 +307,11 @@ export function LinkBuildingPage({
         />
       ) : null}
       {dialog?.kind === "notes" ? (
-        <NotesDialog target={dialog.target} onClose={() => setDialog(null)} />
+        <NotesDialog
+          target={dialog.target}
+          readOnly={readOnly}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
     </>
   );

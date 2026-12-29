@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   DotsThreeIcon,
   LinkIcon,
+  NoteIcon,
   NotePencilIcon,
   ProhibitIcon,
   UserIcon,
@@ -146,7 +147,7 @@ const columns: GridColumn<LinkTarget>[] = [
     header: "Why",
     width: "minmax(180px, 1.7fr)",
     hideBelow: 560,
-    // A note takes the reason's second line, so viewers can read it too.
+    // A note takes the reason's second line, and opens in full from the row's action.
     cell: ({ reason, notes }) =>
       notes ? (
         <TwoLines
@@ -220,12 +221,15 @@ export function TargetsGrid({
   loading,
   selection,
   onAction,
+  onViewNotes,
 }: {
   targets: LinkTarget[];
   loading: boolean;
-  /** Both are left out for viewers, who can only read. */
+  /** Selection and `onAction` are left out for viewers, who can only read. */
   selection?: { selected: Set<string>; onChange: (next: Set<string>) => void };
   onAction?: (target: LinkTarget, action: TargetAction) => void;
+  /** Viewers' one row action, on rows that have notes. */
+  onViewNotes: (target: LinkTarget) => void;
 }) {
   return (
     // Taller rows: names, contacts and reasons take two lines.
@@ -240,15 +244,23 @@ export function TargetsGrid({
         selection={selection}
         actionsVisible
         actionsWidth="48px"
-        rowActions={
-          onAction
-            ? (target) => (
-                <TargetMenu
-                  target={target}
-                  onAction={(action) => onAction(target, action)}
-                />
-              )
-            : undefined
+        rowActions={(target) =>
+          onAction ? (
+            <TargetMenu
+              target={target}
+              onAction={(action) => onAction(target, action)}
+            />
+          ) : target.notes ? (
+            <button
+              type="button"
+              className="o-btn o-btn-quiet o-sm o-icon-btn"
+              aria-label={`View notes for ${target.name ?? target.site}`}
+              title="View notes"
+              onClick={() => onViewNotes(target)}
+            >
+              <NoteIcon aria-hidden />
+            </button>
+          ) : null
         }
       />
     </div>
@@ -277,7 +289,13 @@ function TargetMenu({
       >
         <DotsThreeIcon aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-44">
+      <DropdownMenuContent
+        align="end"
+        className="w-auto min-w-44"
+        // React bubbles the menu's keys to the grid, where Space selects the
+        // row and Page Down leaves it.
+        onKeyDown={(event) => event.stopPropagation()}
+      >
         {isLive || status === "declined" ? null : (
           <DropdownMenuItem onClick={() => onAction("declined")}>
             <ProhibitIcon />
